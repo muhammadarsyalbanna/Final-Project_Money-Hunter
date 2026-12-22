@@ -25,7 +25,7 @@ tahun_awal = int(data_model['model_year'].median())
 milage_awal = int(data_model['milage'].median())
 harga_awal = int(data_model['price'].median())
 
-tahun = st.number_input('Tahun', min_value=1970, max_value=2024, value=tahun_awal)
+tahun = st.number_input('Tahun', min_value=1970, max_value=simpan['tahun_terbaru'], value=tahun_awal)
 milage = st.number_input('Jarak tempuh (mil)', min_value=0, max_value=500000, value=milage_awal, step=1000)
 accident = st.selectbox('Pernah kecelakaan?', ['Tidak ada', 'Pernah', 'Tidak tercatat'])
 harga_iklan = st.number_input('Harga iklan ($)', min_value=500, max_value=1000000, value=harga_awal, step=500)
@@ -34,7 +34,7 @@ harga_iklan = st.number_input('Harga iklan ($)', min_value=500, max_value=100000
 if st.button('Cek Harga'):
     # Spesifikasi mesin diambil dari mobil dengan model yang sama
     mobil = pd.DataFrame([{
-        'umur': 2024 - tahun,
+        'umur': simpan['tahun_terbaru'] - tahun,
         'milage': milage,
         'hp': data_model['hp'].median(),
         'liter': data_model['liter'].median(),
@@ -48,8 +48,11 @@ if st.button('Cek Harga'):
 
     # Model memprediksi dalam skala log, jadi dikembalikan ke dolar
     prediksi = np.exp(model_prediksi.predict(mobil[simpan['fitur']])[0])
-    bawah = prediksi * simpan['batas_bawah']
-    atas = prediksi * simpan['batas_atas']
+
+    # Rentang wajar tergantung kelompok harganya
+    kelompok = np.digitize(prediksi, simpan['batas_kelompok'])
+    bawah = prediksi * simpan['batas_bawah'][kelompok]
+    atas = prediksi * simpan['batas_atas'][kelompok]
 
     # === Tampilkan hasil ===
     st.subheader('Hasil')
@@ -64,9 +67,6 @@ if st.button('Cek Harga'):
     else:
         st.success('Harga wajar.')
 
-    if prediksi < 10000:
-        st.info('Prediksi untuk mobil di bawah 10.000 dolar kurang akurat.')
-
     # === Mobil pembanding ===
     st.subheader('Mobil sejenis di dataset')
     sejenis = df[df['keluarga'] == data_model['keluarga'].iloc[0]].copy()
@@ -74,4 +74,4 @@ if st.button('Cek Harga'):
     sejenis = sejenis.sort_values('selisih_tahun').head(5)
     st.dataframe(sejenis[['model', 'model_year', 'milage', 'accident', 'price']], hide_index=True)
 
-st.caption('Data harga iklan di Amerika Serikat, tahun acuan 2024. Mobil koleksi tidak tersedia di aplikasi ini.')
+st.caption('Wajar = sesuai dengan harga mobil serupa di dataset.')
