@@ -144,7 +144,7 @@ st.markdown('<style>' + gaya_kartu + """
 [data-testid="stHeader"] {background:#053127;}
 [data-testid="stHeader"] * {color:white;}
 [data-testid="stToolbarActionButtonIcon"] {filter:brightness(0) invert(1);}
-.stMarkdown [data-testid="stMarkdownContainer"] {margin-bottom:0;}
+.stMarkdown [data-testid="stMarkdownContainer"], [data-testid="stHeading"] [data-testid="stMarkdownContainer"] {margin-bottom:0;}
 .stMainBlockContainer {padding:60px 0 0; max-width:none;}
 .stMainBlockContainer > .stVerticalBlock, [data-testid="stTabPanel"] > .stVerticalBlock {gap:0;}
 [data-testid="stTabPanel"] {padding:0;}
