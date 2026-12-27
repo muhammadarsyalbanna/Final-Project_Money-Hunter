@@ -28,7 +28,8 @@ MIL_KE_KM = simpan['mil_ke_km']
 TAHUN_TERBARU = simpan['tahun_terbaru']
 
 daftar_merek = sorted(df['brand'].unique())
-daftar_tahun = list(range(TAHUN_TERBARU, int(df['model_year'].min()) - 1, -1))
+daftar_tahun = sorted(df['model_year'].unique().tolist(), reverse=True)
+daftar_harga = [100, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000]
 daftar_bbm = df['fuel_type'].value_counts().index.tolist()
 daftar_warna = df['warna_luar'].value_counts().index.tolist()
 daftar_warna_dalam = df['warna_dalam'].value_counts().index.tolist()
@@ -69,12 +70,31 @@ def cek_harga(mobil):
     }
 
 
+def pilihan_jarak(tahun):
+    # Tahun dengan kurang dari 30 mobil digabung dengan tahun terdekat
+    selisih = (df['model_year'] - tahun).abs()
+    for jauh in sorted(selisih.unique()):
+        jarak = df.loc[selisih <= jauh, 'jarak_km']
+        if len(jarak) >= 30:
+            break
+
+    # Tiap pilihan selebar 10.000 km, dari jarak terendah sampai tertinggi
+    terendah, tertinggi = int(jarak.min()), int(jarak.max())
+    batas = [terendah] + list(range((terendah // 10000 + 1) * 10000, tertinggi - 1000, 10000)) + [tertinggi]
+    return list(zip(batas[:-1], batas[1:]))
+
+
 def cari_mobil(saringan, urut):
     hasil = df
-    if saringan.get('budget'):
-        hasil = hasil[hasil['perkiraan_harga'] * KURS <= saringan['budget'] * 1_000_000]
-    if saringan.get('tahun', 'Semua') != 'Semua':
-        hasil = hasil[hasil['model_year'] >= saringan['tahun']]
+    harga_juta = df['perkiraan_harga'] * KURS / 1_000_000
+    if saringan.get('harga_dari', 'Semua') != 'Semua':
+        hasil = hasil[harga_juta[hasil.index] >= saringan['harga_dari']]
+    if saringan.get('harga_sampai', 'Semua') != 'Semua':
+        hasil = hasil[harga_juta[hasil.index] <= saringan['harga_sampai']]
+    if saringan.get('tahun_dari', 'Semua') != 'Semua':
+        hasil = hasil[hasil['model_year'] >= saringan['tahun_dari']]
+    if saringan.get('tahun_sampai', 'Semua') != 'Semua':
+        hasil = hasil[hasil['model_year'] <= saringan['tahun_sampai']]
     for kolom in ['brand', 'transmisi', 'fuel_type', 'warna_luar', 'accident']:
         if saringan.get(kolom, 'Semua') != 'Semua':
             hasil = hasil[hasil[kolom] == saringan[kolom]]
@@ -231,6 +251,19 @@ def tambah_tampil():
 # ============================================================
 # BAGIAN 5: HALAMAN PEMBELI
 # ============================================================
+def tulis_juta(juta):
+    if juta == 'Semua':
+        return juta
+    elif juta >= 1000:
+        return f'Rp{juta / 1000:g} miliar'.replace('.', ',')
+    else:
+        return f'Rp{juta} juta'
+
+
+def terbalik(dari, sampai):
+    return 'Semua' not in (dari, sampai) and dari > sampai
+
+
 def halaman_filter():
     pakai = state.filter
 
@@ -239,21 +272,25 @@ def halaman_filter():
         return st.selectbox(label, daftar, index=daftar.index(pakai.get(kolom, 'Semua')), format_func=tulisan)
 
     with st.form('form_cari'):
-        budget_min = int(df['perkiraan_harga'].min() * KURS / 1_000_000) + 1
-        budget_max = int(df['perkiraan_harga'].max() * KURS / 1_000_000) + 1
         baru = {
-            'budget': st.number_input('Budget (juta rupiah)', min_value=budget_min, max_value=budget_max,
-                                      value=pakai.get('budget'), step=50, placeholder='Semua'),
+            'harga_dari': pilih('Harga dari', 'harga_dari', daftar_harga, tulis_juta),
+            'harga_sampai': pilih('Harga sampai', 'harga_sampai', daftar_harga, tulis_juta),
             'brand': pilih('Merek', 'brand', daftar_merek),
-            'tahun': pilih('Mulai tahun', 'tahun', daftar_tahun),
+            'tahun_dari': pilih('Tahun produksi dari', 'tahun_dari', daftar_tahun),
+            'tahun_sampai': pilih('Tahun produksi sampai', 'tahun_sampai', daftar_tahun),
             'transmisi': pilih('Transmisi', 'transmisi', ['Otomatis', 'Manual']),
             'fuel_type': pilih('Bahan bakar', 'fuel_type', daftar_bbm, lambda isi: nama_bbm.get(isi, isi)),
             'warna_luar': pilih('Warna', 'warna_luar', daftar_warna),
             'accident': pilih('Kecelakaan', 'accident', ['Tidak ada', 'Pernah'])
         }
         if st.form_submit_button('Cari mobil'):
-            state.filter = baru
-            state.tampil = 9
+            if terbalik(baru['harga_dari'], baru['harga_sampai']):
+                st.error('"Harga dari" tidak boleh lebih besar dari "Harga sampai".')
+            elif terbalik(baru['tahun_dari'], baru['tahun_sampai']):
+                st.error('"Tahun produksi dari" tidak boleh lebih besar dari "Tahun produksi sampai".')
+            else:
+                state.filter = baru
+                state.tampil = 9
 
 
 def halaman_daftar():
@@ -380,10 +417,12 @@ def halaman_jual():
         def isi_otomatis(kolom, data):
             return data[kolom].mode()[0]
 
-        tahun_tengah = int(data_model['model_year'].median())
-        tahun = satu.selectbox('Tahun', daftar_tahun, index=daftar_tahun.index(tahun_tengah), key=f'tahun_{kunci}')
-        jarak = dua.number_input('Jarak tempuh (km)', min_value=int(df['jarak_km'].min()), max_value=int(df['jarak_km'].max()),
-                                 value=int(data_model['jarak_km'].median()), step=1000, key=f'jarak_{kunci}')
+        tahun_merek = [t for t in daftar_tahun if data_merek['model_year'].min() <= t <= data_merek['model_year'].max()]
+        tahun_tengah = min(tahun_merek, key=lambda t: abs(t - data_model['model_year'].median()))
+        tahun = satu.selectbox('Tahun produksi', tahun_merek, index=tahun_merek.index(tahun_tengah), key=f'tahun_{kunci}')
+
+        jarak = dua.selectbox('Jarak tempuh', pilihan_jarak(tahun), index=None, placeholder='Pilih jarak tempuh',
+                              format_func=lambda isi: f'{angka(isi[0])} sampai {angka(isi[1])} km', key=f'jarak_{kunci}_{tahun}')
 
         daftar_mesin = data_model['engine'].value_counts().index.tolist()
         mesin = st.selectbox('Mesin', daftar_mesin, key=f'mesin_{kunci}')
@@ -399,10 +438,15 @@ def halaman_jual():
         warna_dalam = dua.selectbox('Warna dalam', daftar_warna_dalam, index=daftar_warna_dalam.index(isi_otomatis('warna_dalam', data_model)), key=f'dalam_{kunci}')
         accident = st.selectbox('Kecelakaan', ['Tidak ada', 'Pernah', 'Tidak tercatat'], key=f'kecelakaan_{kunci}')
 
-        if st.button('Cek harga', key='cek_harga'):
+        cek = st.button('Cek harga', key='cek_harga')
+        if jarak is None:
+            state.hasil = None
+            if cek:
+                st.error('Pilih jarak tempuh dulu.')
+        elif cek:
             mobil = {
                 'umur': TAHUN_TERBARU - tahun,
-                'milage': jarak / MIL_KE_KM,
+                'milage': sum(jarak) / 2 / MIL_KE_KM,
                 'hp': data_mesin['hp'].iloc[0],
                 'liter': data_mesin['liter'].iloc[0],
                 'brand': merek,
