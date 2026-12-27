@@ -143,7 +143,8 @@ st.markdown('<style>' + gaya_kartu + """
 .stApp {background:#F4F1EA; --sisi:max(20px, calc((100% - 1168px) / 2));}
 [data-testid="stHeader"] {background:#053127;}
 [data-testid="stHeader"] * {color:white;}
-[data-testid="stHeader"] svg {fill:white;}
+[data-testid="stToolbarActionButtonIcon"] {filter:brightness(0) invert(1);}
+.stMarkdown [data-testid="stMarkdownContainer"] {margin-bottom:0;}
 .stMainBlockContainer {padding:60px 0 0; max-width:none;}
 .stMainBlockContainer > .stVerticalBlock, [data-testid="stTabPanel"] > .stVerticalBlock {gap:0;}
 [data-testid="stTabPanel"] {padding:0;}
@@ -155,6 +156,7 @@ st.markdown('<style>' + gaya_kartu + """
 .react-aria-SelectionIndicator {display:none;}
 [role="tablist"]::before, [role="tablist"]::after {display:none;}
 
+[data-testid="stElementContainer"]:has(.stButton, .stFormSubmitButton), .stButton, .stFormSubmitButton, .stFormSubmitButton > div {width:100% !important;}
 .stButton button, .stFormSubmitButton button {width:100%; min-height:42px; border-radius:10px; background:white; color:#0E1F1A; border:1px solid #CBD3CF;}
 .stButton button p, .stFormSubmitButton button p {font-weight:700;}
 .stButton button:hover {border-color:#F5A623; color:#0E1F1A;}
@@ -200,6 +202,7 @@ st.markdown('<style>' + gaya_kartu + """
 .pengaruh {display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:14px; margin-top:24px; padding-top:16px; border-top:1px solid #FFFFFF40; font-size:16px;}
 .pengaruh b {display:block; font-size:25px;}
 .tabel {width:100%; border-collapse:collapse; color:inherit;}
+.tabel, .tabel tr {margin:0; border:none;}
 .tabel th, .tabel td {text-align:left; padding:10px 8px; border:none; border-bottom:1px solid #8080804D; color:inherit;}
 .tabel th {font-weight:400; opacity:0.75;}
 .tabel img {display:block; width:100%; max-width:260px;}
